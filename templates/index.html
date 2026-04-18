@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>CLU CS — Live Detection</title>
+  <style>
+    :root {
+      --bg:     #231f20;
+      --dark:   #1a1718;
+      --gold:   #ffcb08;
+      --purple: #3b2360;
+      --white:  #ffffff;
+      --dim:    #888888;
+      --border: #2e2a2b;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--white);
+      font-family: 'Segoe UI', sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 20px;
+      border-bottom: 2px solid var(--gold);
+      background: var(--dark);
+      flex-shrink: 0;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .header-left img { height: 36px; }
+
+    .header-title {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+
+    .header-subtitle {
+      font-size: 0.7rem;
+      color: var(--dim);
+      letter-spacing: 0.05em;
+    }
+
+    .header-right {
+      font-size: 0.7rem;
+      color: var(--dim);
+      text-align: right;
+    }
+
+    .main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .feed {
+      flex: 1;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      padding: 0;
+      border-right: 2px solid var(--gold);
+      background: var(--dark);
+    }
+
+    .feed img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border: none;
+      border-radius: 0;
+    }
+
+    .sidebar {
+      width: 280px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      background: var(--bg);
+    }
+
+    .panel {
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
+    }
+
+    .panel-title {
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .stat-label { font-size: 0.72rem; color: var(--dim); }
+
+    .stat-value {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--white);
+    }
+
+    .stat-value.gold   { color: var(--gold); }
+    .stat-value.purple { color: #9b72cf; }
+    .stat-value.green  { color: #4caf50; }
+    .stat-value.red    { color: #e74c3c; }
+
+    canvas {
+      width: 100%;
+      height: 70px;
+      display: block;
+      margin-top: 8px;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+    }
+
+    .indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+
+    .indicator.active   { background: #4caf50; }
+    .indicator.inactive { background: #e74c3c; }
+
+    .btn-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    button {
+      width: 100%;
+      padding: 9px 0;
+      border-radius: 4px;
+      border: none;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: opacity 0.15s;
+    }
+
+    button:hover { opacity: 0.85; }
+
+    #btn-mute {
+      background: #e74c3c;
+      color: var(--white);
+    }
+
+    #btn-unmute {
+      background: var(--purple);
+      color: var(--gold);
+      border: 1px solid var(--gold);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-left">
+      <img src="/static/logo_shield.png" alt="CLU CS" onerror="this.style.display='none'" />
+      <div>
+        <div class="header-title">CLU Computer Science</div>
+        <div class="header-subtitle">Real-Time Object Detection — YOLOv8n COCO</div>
+      </div>
+    </div>
+    <div class="header-right">
+      ASDemo v1.0<br/>California Lutheran University
+    </div>
+  </header>
+
+  <div class="main">
+
+    <div class="feed">
+      <img src="/video" alt="Live Feed" />
+    </div>
+
+    <div class="sidebar">
+
+      <div class="panel">
+        <div class="panel-title">Performance</div>
+        <div class="stat-row">
+          <span class="stat-label">FPS</span>
+          <span class="stat-value gold" id="fps-val">--</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Detections</span>
+          <span class="stat-value" id="det-val">--</span>
+        </div>
+        <canvas id="fps-chart"></canvas>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Model</div>
+        <div class="stat-row">
+          <span class="stat-label">Architecture</span>
+          <span class="stat-value purple">YOLOv8n</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Dataset</span>
+          <span class="stat-value purple">COCO 80</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Confidence</span>
+          <span class="stat-value purple">0.50</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Status</div>
+        <div class="stat-row">
+          <span class="stat-label">
+            <span class="indicator inactive" id="person-dot"></span>Person
+          </span>
+          <span class="stat-value" id="person-val">Not Detected</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">
+            <span class="indicator active" id="voice-dot"></span>Voice
+          </span>
+          <span class="stat-value green" id="voice-val">Active</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Controls</div>
+        <div class="btn-row">
+          <button id="btn-mute"   onclick="setMute(true)">Mute Voice</button>
+          <button id="btn-unmute" onclick="setMute(false)">Unmute Voice</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('fps-chart');
+    const ctx = canvas.getContext('2d');
+
+    function drawChart(history) {
+      const w = canvas.offsetWidth;
+      const h = canvas.offsetHeight;
+      canvas.width = w;
+      canvas.height = h;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#1a1718';
+      ctx.fillRect(0, 0, w, h);
+
+      if (history.length < 2) return;
+
+      const max = Math.max(...history, 1);
+      const step = w / (history.length - 1);
+
+      ctx.beginPath();
+      ctx.strokeStyle = '#ffcb08';
+      ctx.lineWidth = 1.5;
+
+      history.forEach((v, i) => {
+        const x = i * step;
+        const y = h - (v / max) * h;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+
+      ctx.stroke();
+
+      ctx.lineTo((history.length - 1) * step, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255, 203, 8, 0.08)';
+      ctx.fill();
+    }
+
+    function setMute(state) {
+      fetch(state ? '/mute' : '/unmute', { method: 'POST' })
+        .then(r => r.json())
+        .then(d => {
+          const muted = d.status === 'muted';
+          document.getElementById('voice-val').textContent = muted ? 'Muted' : 'Active';
+          document.getElementById('voice-val').className = 'stat-value ' + (muted ? 'red' : 'green');
+          document.getElementById('voice-dot').className = 'indicator ' + (muted ? 'inactive' : 'active');
+        });
+    }
+
+    function pollStats() {
+      fetch('/stats')
+        .then(r => r.json())
+        .then(d => {
+          document.getElementById('fps-val').textContent = d.fps;
+          document.getElementById('det-val').textContent = d.detections;
+
+          const personEl  = document.getElementById('person-val');
+          const personDot = document.getElementById('person-dot');
+
+          if (d.person) {
+            personEl.textContent  = 'Detected';
+            personEl.className    = 'stat-value green';
+            personDot.className   = 'indicator active';
+          } else {
+            personEl.textContent  = 'Not Detected';
+            personEl.className    = 'stat-value';
+            personDot.className   = 'indicator inactive';
+          }
+
+          drawChart(d.fps_history);
+        });
+    }
+
+    setInterval(pollStats, 500);
+  </script>
+
+</body>
+</html>
